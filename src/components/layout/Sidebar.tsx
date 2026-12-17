@@ -76,8 +76,8 @@ const Sidebar = () => {
       return pendingApprovals?.pendingReturns || 0
     }
     if (path.includes('/transfers')) {
-      if (user?.role === UserRole.SUPER_ADMIN || user?.role === UserRole.OVERALL_MANAGER) {
-        return 0 // Admins and Overall Managers only view completed transfer histories, no pending badges
+      if (user?.role === UserRole.OVERALL_MANAGER) {
+        return 0 // Overall Managers only view completed transfer histories, no pending badges
       }
       return pendingApprovals?.pendingTransfers || 0
     }
@@ -199,6 +199,7 @@ const Sidebar = () => {
               <li key={item.path}>
                 <NavLink
                   to={item.path}
+                  data-tour={`nav-${item.path}`}
                   onClick={() => setMobileOpen(false)}
                   className={({ isActive }) =>
                     cn(
@@ -244,6 +245,7 @@ const Sidebar = () => {
 
       <div className="p-3 border-t space-y-2">
         <button 
+          data-tour="theme-toggle"
           onClick={toggleTheme} 
           className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground w-full transition-colors"
           title={`Current theme: ${

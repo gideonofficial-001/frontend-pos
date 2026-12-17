@@ -1,389 +1,631 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useTourStore } from '@/store/tour'
-import { useAuthStore } from '@/store'
+import { useAuthStore, useSidebarStore } from '@/store'
+import { UserRole } from '@/types'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import {
-  X, ChevronRight, ChevronLeft, Sparkles, LayoutDashboard, ShoppingCart,
-  PackageSearch, ArrowLeftRight, BarChart3, ShieldCheck, Check, SlidersHorizontal,
-  Printer, ArrowRight, Grid, List, Receipt, Smartphone
+  X, ChevronRight, ChevronLeft, LayoutDashboard, ShoppingCart,
+  PackageSearch, PackageCheck, SlidersHorizontal, FileText, History,
+  RotateCcw, Receipt, ArrowLeftRight, Smartphone, BarChart3, Bell,
+  Palette, Settings, Users, Building2, Check, type LucideIcon
 } from 'lucide-react'
 
 interface TourStep {
   id: string
-  badge: string
+  selector: string
   title: string
-  subtitle: string
-  icon: any
   description: string
-  highlights: { title: string; desc: string }[]
-  preview: React.ReactNode
+  icon: LucideIcon
 }
 
-const TOUR_STORAGE_KEY = 'pos_onboarding_tour_completed'
+interface TargetRect {
+  top: number
+  left: number
+  width: number
+  height: number
+  right: number
+  bottom: number
+}
+
+const TOUR_STORAGE_KEY = 'pos_spotlight_tour_completed'
 
 export function SystemTourGuide() {
   const { user } = useAuthStore()
+  const { setMobileOpen, collapsed } = useSidebarStore()
   const { isOpen, currentStep, openTour, closeTour, nextStep, prevStep, setStep } = useTourStore()
 
-  // Auto-launch tour on first-time login
+  const [targetRect, setTargetRect] = useState<TargetRect | null>(null)
+  const [tooltipSize, setTooltipSize] = useState({ width: 300, height: 155 })
+  const tooltipRef = useRef<HTMLDivElement | null>(null)
+
+  const candidateSteps = useMemo<TourStep[]>(() => {
+    if (!user) return []
+
+    if (user.role === UserRole.SUPER_ADMIN) {
+      return [
+        {
+          id: 'dashboard',
+          selector: '[data-tour="nav-/admin/dashboard"]',
+          title: 'Dashboard',
+          description: 'Overview of daily sales, revenue, and branch performance.',
+          icon: LayoutDashboard,
+        },
+        {
+          id: 'users',
+          selector: '[data-tour="nav-/admin/users"]',
+          title: 'Users',
+          description: 'Create and manage staff accounts and role permissions.',
+          icon: Users,
+        },
+        {
+          id: 'branches',
+          selector: '[data-tour="nav-/admin/branches"]',
+          title: 'Branches',
+          description: 'Add, edit, and oversee store branches.',
+          icon: Building2,
+        },
+        {
+          id: 'inventory',
+          selector: '[data-tour="nav-/inventory"]',
+          title: 'Inventory',
+          description: 'Monitor live stock levels across all branches.',
+          icon: PackageSearch,
+        },
+        {
+          id: 'stock-adjustments',
+          selector: '[data-tour="nav-/stock-adjustments"]',
+          title: 'Stock Adjustments',
+          description: 'Log and audit stock corrections for damages or discrepancies.',
+          icon: SlidersHorizontal,
+        },
+        {
+          id: 'closing-stock',
+          selector: '[data-tour="nav-/closing-stock"]',
+          title: 'Closing Stock',
+          description: 'Review daily end-of-shift physical stock counts.',
+          icon: PackageCheck,
+        },
+        {
+          id: 'returns',
+          selector: '[data-tour="nav-/admin/returns"]',
+          title: 'Returns',
+          description: 'Review and approve customer return requests.',
+          icon: RotateCcw,
+        },
+        {
+          id: 'expenses',
+          selector: '[data-tour="nav-/admin/expenses"]',
+          title: 'Expenses',
+          description: 'Approve branch expenses and petty cash entries.',
+          icon: Receipt,
+        },
+        {
+          id: 'transfers',
+          selector: '[data-tour="nav-/admin/transfers"]',
+          title: 'Transfers',
+          description: 'Controls branch-to-branch stock transfers and transfer histories.',
+          icon: ArrowLeftRight,
+        },
+        {
+          id: 'devices',
+          selector: '[data-tour="nav-/admin/devices"]',
+          title: 'Devices',
+          description: 'Generate 6-digit login OTP codes and revoke device access.',
+          icon: Smartphone,
+        },
+        {
+          id: 'reports',
+          selector: '[data-tour="nav-/admin/reports"]',
+          title: 'Reports',
+          description: 'View sales summaries, expenses, and daily cash reconciliation.',
+          icon: BarChart3,
+        },
+        {
+          id: 'notifications',
+          selector: '[data-tour="nav-/notifications"]',
+          title: 'Notifications',
+          description: 'Alerts for pending approvals, device requests, and updates.',
+          icon: Bell,
+        },
+        {
+          id: 'theme',
+          selector: '[data-tour="theme-toggle"]',
+          title: 'Theme Switcher',
+          description: 'Switch color themes quickly including Dark Cyan and Jungle.',
+          icon: Palette,
+        },
+        {
+          id: 'settings',
+          selector: '[data-tour="nav-/settings"]',
+          title: 'Settings',
+          description: 'Manage your profile, password, printer, or replay this tour.',
+          icon: Settings,
+        },
+      ]
+    }
+
+    if (user.role === UserRole.OVERALL_MANAGER) {
+      return [
+        {
+          id: 'dashboard',
+          selector: '[data-tour="nav-/manager/dashboard"]',
+          title: 'Dashboard',
+          description: 'Overview of store-wide operations and branch performance.',
+          icon: LayoutDashboard,
+        },
+        {
+          id: 'inventory',
+          selector: '[data-tour="nav-/inventory"]',
+          title: 'Inventory',
+          description: 'Track stock levels and product availability across branches.',
+          icon: PackageSearch,
+        },
+        {
+          id: 'stock-adjustments',
+          selector: '[data-tour="nav-/stock-adjustments"]',
+          title: 'Stock Adjustments',
+          description: 'Log and inspect branch stock adjustments.',
+          icon: SlidersHorizontal,
+        },
+        {
+          id: 'closing-stock',
+          selector: '[data-tour="nav-/closing-stock"]',
+          title: 'Closing Stock',
+          description: 'Monitor end-of-shift physical stock counts.',
+          icon: PackageCheck,
+        },
+        {
+          id: 'invoices',
+          selector: '[data-tour="nav-/admin/invoices"]',
+          title: 'Invoices',
+          description: 'View and manage customer credit invoices.',
+          icon: FileText,
+        },
+        {
+          id: 'sales-history',
+          selector: '[data-tour="nav-/admin/sales-history"]',
+          title: 'Sales History',
+          description: 'Browse completed sales and payment details across branches.',
+          icon: History,
+        },
+        {
+          id: 'transfers',
+          selector: '[data-tour="nav-/admin/transfers"]',
+          title: 'Transfers',
+          description: 'View completed branch-to-branch transfer histories.',
+          icon: ArrowLeftRight,
+        },
+        {
+          id: 'reports',
+          selector: '[data-tour="nav-/manager/reports"]',
+          title: 'Reports',
+          description: 'View branch sales, expenses, and cash submission receipts.',
+          icon: BarChart3,
+        },
+        {
+          id: 'notifications',
+          selector: '[data-tour="nav-/notifications"]',
+          title: 'Notifications',
+          description: 'Receive real-time store alerts and system updates.',
+          icon: Bell,
+        },
+        {
+          id: 'theme',
+          selector: '[data-tour="theme-toggle"]',
+          title: 'Theme Switcher',
+          description: 'Cycle interface themes including Dark Cyan and Obsidian.',
+          icon: Palette,
+        },
+        {
+          id: 'settings',
+          selector: '[data-tour="nav-/settings"]',
+          title: 'Settings',
+          description: 'Manage your account, themes, and replay this tour.',
+          icon: Settings,
+        },
+      ]
+    }
+
+    if (user.role === UserRole.BRANCH_MANAGER) {
+      return [
+        {
+          id: 'dashboard',
+          selector: '[data-tour="nav-/branch/dashboard"]',
+          title: 'Dashboard',
+          description: 'Your branch summary, daily sales totals, and pending tasks.',
+          icon: LayoutDashboard,
+        },
+        {
+          id: 'new-sale',
+          selector: '[data-tour="nav-/branch/new-sale"]',
+          title: 'New Sale',
+          description: 'Process checkouts, type item quantities directly, and print receipts.',
+          icon: ShoppingCart,
+        },
+        {
+          id: 'inventory',
+          selector: '[data-tour="nav-/inventory"]',
+          title: 'Inventory',
+          description: 'Check current stock quantities in your branch.',
+          icon: PackageSearch,
+        },
+        {
+          id: 'stock-adjustments',
+          selector: '[data-tour="nav-/stock-adjustments"]',
+          title: 'Stock Adjustments',
+          description: 'Record stock corrections for damages or shrinkage.',
+          icon: SlidersHorizontal,
+        },
+        {
+          id: 'closing-stock',
+          selector: '[data-tour="nav-/closing-stock"]',
+          title: 'Closing Stock',
+          description: 'Submit daily end-of-shift physical stock counts.',
+          icon: PackageCheck,
+        },
+        {
+          id: 'returns',
+          selector: '[data-tour="nav-/branch/returns"]',
+          title: 'Returns',
+          description: 'Submit customer product return requests for approval.',
+          icon: RotateCcw,
+        },
+        {
+          id: 'expenses',
+          selector: '[data-tour="nav-/branch/expenses"]',
+          title: 'Expenses',
+          description: 'Log daily branch expenses and petty cash spending.',
+          icon: Receipt,
+        },
+        {
+          id: 'transfers',
+          selector: '[data-tour="nav-/branch/transfers"]',
+          title: 'Transfers',
+          description: 'Controls branch-to-branch stock transfers and transfer histories.',
+          icon: ArrowLeftRight,
+        },
+        {
+          id: 'reports',
+          selector: '[data-tour="nav-/branch/reports"]',
+          title: 'Reports',
+          description: 'Check branch sales and live daily cash submission receipt.',
+          icon: BarChart3,
+        },
+        {
+          id: 'notifications',
+          selector: '[data-tour="nav-/notifications"]',
+          title: 'Notifications',
+          description: 'Alerts for incoming transfers and approval updates.',
+          icon: Bell,
+        },
+        {
+          id: 'theme',
+          selector: '[data-tour="theme-toggle"]',
+          title: 'Theme Switcher',
+          description: 'Switch between light and dark interface color themes.',
+          icon: Palette,
+        },
+        {
+          id: 'settings',
+          selector: '[data-tour="nav-/settings"]',
+          title: 'Settings',
+          description: 'Update your account, printer setup, or replay this tour.',
+          icon: Settings,
+        },
+      ]
+    }
+
+    return []
+  }, [user])
+
+  // Keep only steps whose target element exists in the current DOM
+  const activeSteps = useMemo(() => {
+    if (!isOpen) return candidateSteps
+    return candidateSteps.filter((step) => Boolean(document.querySelector(step.selector)))
+  }, [candidateSteps, isOpen, user?.role])
+
+  // Auto-launch tour once on first login
   useEffect(() => {
-    if (user) {
+    if (user && candidateSteps.length > 0) {
       const hasCompletedTour = localStorage.getItem(TOUR_STORAGE_KEY)
       if (!hasCompletedTour) {
-        openTour(0)
+        const timer = window.setTimeout(() => openTour(0), 450)
+        return () => window.clearTimeout(timer)
       }
     }
-  }, [user, openTour])
+  }, [user, candidateSteps.length, openTour])
 
-  // Keyboard navigation
+  const handleDismiss = useCallback(() => {
+    localStorage.setItem(TOUR_STORAGE_KEY, 'true')
+    closeTour()
+    if (window.innerWidth < 1024) {
+      setMobileOpen(false)
+    }
+  }, [closeTour, setMobileOpen])
+
+  const safeStepIndex = Math.min(currentStep, Math.max(0, activeSteps.length - 1))
+  const activeStep = activeSteps[safeStepIndex]
+  const isFirst = safeStepIndex === 0
+  const isLast = safeStepIndex >= activeSteps.length - 1
+
+  // Keep step index in bounds if role changes
+  useEffect(() => {
+    if (isOpen && currentStep >= activeSteps.length && activeSteps.length > 0) {
+      setStep(activeSteps.length - 1)
+    }
+  }, [isOpen, currentStep, activeSteps.length, setStep])
+
+  // Open mobile sidebar while touring sidebar items, then track target bounds
+  useEffect(() => {
+    if (!isOpen || !activeStep) {
+      setTargetRect(null)
+      return
+    }
+
+    if (window.innerWidth < 1024) {
+      setMobileOpen(true)
+    }
+
+    const measure = () => {
+      const el = document.querySelector(activeStep.selector) as HTMLElement | null
+      if (!el) {
+        setTargetRect(null)
+        return
+      }
+      const r = el.getBoundingClientRect()
+      setTargetRect({
+        top: r.top,
+        left: r.left,
+        width: r.width,
+        height: r.height,
+        right: r.right,
+        bottom: r.bottom,
+      })
+    }
+
+    // Scroll target nav item into view inside the sidebar first
+    const targetEl = document.querySelector(activeStep.selector) as HTMLElement | null
+    if (targetEl) {
+      targetEl.scrollIntoView({ behavior: 'auto', block: 'center' })
+    }
+
+    measure()
+
+    // Track slide-in/collapse CSS transitions smoothly for 400ms
+    let rafId = 0
+    const startTime = performance.now()
+    const trackTransition = () => {
+      measure()
+      if (performance.now() - startTime < 420) {
+        rafId = window.requestAnimationFrame(trackTransition)
+      }
+    }
+    rafId = window.requestAnimationFrame(trackTransition)
+
+    window.addEventListener('resize', measure)
+    window.addEventListener('scroll', measure, true)
+
+    return () => {
+      window.cancelAnimationFrame(rafId)
+      window.removeEventListener('resize', measure)
+      window.removeEventListener('scroll', measure, true)
+    }
+  }, [isOpen, activeStep, collapsed, setMobileOpen])
+
+  // Update tooltip dimensions after render so smart positioning never overflows viewport
+  useEffect(() => {
+    if (tooltipRef.current && isOpen) {
+      const r = tooltipRef.current.getBoundingClientRect()
+      if (r.width > 0 && r.height > 0) {
+        setTooltipSize({ width: r.width, height: r.height })
+      }
+    }
+  }, [isOpen, safeStepIndex, targetRect])
+
+  // Keyboard shortcuts
   useEffect(() => {
     if (!isOpen) return
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight') {
-        if (currentStep < steps.length - 1) nextStep()
+      if (e.key === 'ArrowRight' || e.key === 'Enter') {
+        e.preventDefault()
+        if (isLast) handleDismiss()
+        else nextStep()
       } else if (e.key === 'ArrowLeft') {
-        if (currentStep > 0) prevStep()
+        e.preventDefault()
+        if (!isFirst) prevStep()
       } else if (e.key === 'Escape') {
+        e.preventDefault()
         handleDismiss()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, currentStep])
+  }, [isOpen, isFirst, isLast, nextStep, prevStep, handleDismiss])
 
-  const handleDismiss = () => {
-    localStorage.setItem(TOUR_STORAGE_KEY, 'true')
-    closeTour()
+  if (!isOpen || !activeStep) return null
+
+  const IconComponent = activeStep.icon
+
+  // Compute non-overlapping popover coordinates next to the highlighted element
+  const computeTooltipLayout = () => {
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const margin = 12
+    const gap = 14
+    const cardW = Math.min(tooltipSize.width || 300, vw - margin * 2)
+    const cardH = tooltipSize.height || 155
+
+    if (!targetRect) {
+      return {
+        style: {
+          top: Math.max(margin, (vh - cardH) / 2),
+          left: Math.max(margin, (vw - cardW) / 2),
+        },
+        placement: 'center' as const,
+      }
+    }
+
+    // Desktop / tablet: place to the right of the highlighted sidebar item
+    if (vw >= 640 && vw - targetRect.right >= cardW + gap + margin) {
+      const idealTop = targetRect.top + targetRect.height / 2 - cardH / 2
+      const clampedTop = Math.max(margin, Math.min(idealTop, vh - cardH - margin))
+      return {
+        style: {
+          top: clampedTop,
+          left: targetRect.right + gap,
+        },
+        placement: 'right' as const,
+        arrowOffsetTop: Math.max(18, Math.min(targetRect.top + targetRect.height / 2 - clampedTop, cardH - 18)),
+      }
+    }
+
+    // Narrow mobile: place below or above whichever has enough space
+    const spaceBelow = vh - targetRect.bottom
+    const spaceAbove = targetRect.top
+
+    if (spaceBelow >= cardH + gap + margin || spaceBelow >= spaceAbove) {
+      const clampedTop = Math.min(targetRect.bottom + gap, vh - cardH - margin)
+      const clampedLeft = Math.max(margin, Math.min(targetRect.left, vw - cardW - margin))
+      return {
+        style: {
+          top: clampedTop,
+          left: clampedLeft,
+        },
+        placement: 'bottom' as const,
+        arrowOffsetLeft: Math.max(20, Math.min(targetRect.left + 24 - clampedLeft, cardW - 20)),
+      }
+    }
+
+    const clampedTop = Math.max(margin, targetRect.top - cardH - gap)
+    const clampedLeft = Math.max(margin, Math.min(targetRect.left, vw - cardW - margin))
+    return {
+      style: {
+        top: clampedTop,
+        left: clampedLeft,
+      },
+      placement: 'top' as const,
+      arrowOffsetLeft: Math.max(20, Math.min(targetRect.left + 24 - clampedLeft, cardW - 20)),
+    }
   }
 
-  const steps: TourStep[] = [
-    {
-      id: 'navigation',
-      badge: 'Smart Navigation',
-      title: 'Real-Time Navigation & Badges',
-      subtitle: 'Instant visibility on pending tasks across the system',
-      icon: LayoutDashboard,
-      description:
-        'The collapsible sidebar automatically scopes tools to your role. Dynamic notification badges update in real-time for pending approvals, returns, expenses, and active cart items.',
-      highlights: [
-        { title: 'Live Badge Counters', desc: 'Shows pending transfers, returns, expenses, and cart quantities.' },
-        { title: 'Role-Based Access', desc: 'Super Admins, Overall Managers, and Branch staff see dedicated views.' },
-        { title: 'Fast Mobile Collapsing', desc: 'Sidebar effortlessly collapses to provide maximum screen workspace.' },
-      ],
-      preview: (
-        <div className="bg-muted/40 border rounded-xl p-3 space-y-2 text-xs font-mono">
-          <div className="flex items-center justify-between p-2 rounded-lg bg-background border shadow-xs">
-            <span className="flex items-center gap-2 font-sans font-medium text-foreground">
-              <ShoppingCart className="w-4 h-4 text-primary" /> Active Cart
-            </span>
-            <Badge className="bg-primary text-primary-foreground text-[10px] px-2 py-0.5 rounded-full">3 items</Badge>
-          </div>
-          <div className="flex items-center justify-between p-2 rounded-lg bg-background border shadow-xs">
-            <span className="flex items-center gap-2 font-sans font-medium text-foreground">
-              <Receipt className="w-4 h-4 text-amber-500" /> Pending Approvals
-            </span>
-            <Badge className="bg-amber-500 text-white text-[10px] px-2 py-0.5 rounded-full">2 pending</Badge>
-          </div>
-          <div className="flex items-center justify-between p-2 rounded-lg bg-background border shadow-xs">
-            <span className="flex items-center gap-2 font-sans font-medium text-foreground">
-              <Smartphone className="w-4 h-4 text-emerald-500" /> Authorized Devices
-            </span>
-            <Badge className="bg-emerald-600 text-white text-[10px] px-2 py-0.5 rounded-full">Active</Badge>
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: 'pos_sales',
-      badge: 'Point of Sale',
-      title: 'Express POS & Direct Quantity Entry',
-      subtitle: 'Type product quantities directly & switch layout views',
-      icon: ShoppingCart,
-      description:
-        'Checkout faster than ever. Instead of clicking the plus button repeatedly, type any desired quantity directly into the cart. Switch between compact Grid and List modes to customize your workspace.',
-      highlights: [
-        { title: 'Direct Quantity Input', desc: 'Click inside the quantity box and type 10, 50, or any amount instantly.' },
-        { title: 'Grid vs List Modes', desc: 'Toggle product layouts to prioritize product photos or dense line lists.' },
-        { title: 'LPG Gas Intelligence', desc: 'Automatic detection of gas refills vs complete cylinder sets.' },
-      ],
-      preview: (
-        <div className="bg-muted/40 border rounded-xl p-3 space-y-2 text-xs">
-          <div className="flex items-center justify-between border-b pb-2">
-            <span className="text-muted-foreground font-medium">Cart Quantity Control</span>
-            <div className="flex items-center gap-1 bg-background border rounded px-1.5 py-0.5">
-              <Grid className="w-3 h-3 text-primary" />
-              <span className="text-[10px]">Grid</span>
-              <span className="text-muted-foreground">|</span>
-              <List className="w-3 h-3 text-muted-foreground" />
-              <span className="text-[10px] text-muted-foreground">List</span>
-            </div>
-          </div>
-          <div className="flex items-center justify-between p-2 bg-background rounded-lg border">
-            <div>
-              <p className="font-semibold text-foreground">K-Gas 13kg (Refill)</p>
-              <p className="text-[11px] text-muted-foreground">KES 3,100 / unit</p>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-6 h-6 flex items-center justify-center rounded bg-muted font-bold text-muted-foreground">-</span>
-              <span className="px-2.5 py-0.5 border-2 border-primary rounded font-bold text-primary bg-primary/5">25</span>
-              <span className="w-6 h-6 flex items-center justify-center rounded bg-muted font-bold text-muted-foreground">+</span>
-            </div>
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: 'inventory_adjustments',
-      badge: 'Stock Control',
-      title: 'Inventory & Stock Adjustments',
-      subtitle: 'Track live branch quantities and authorized corrections',
-      icon: PackageSearch,
-      description:
-        'Monitor stock levels across all branches in real-time. Branch Managers and Admins can log authorized adjustments for damages, shrinkage, or audit discrepancies with full audit notes.',
-      highlights: [
-        { title: 'Branch Scoping', desc: 'Staff manage their branch inventory while managers audit all locations.' },
-        { title: 'Stock Adjustments', desc: 'Audit trails with reasons, item timestamps, and manager authorizations.' },
-        { title: 'Closing Stock Audits', desc: 'Perform end-of-shift physical counts to prevent inventory loss.' },
-      ],
-      preview: (
-        <div className="bg-muted/40 border rounded-xl p-3 space-y-2 text-xs">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span>Branch Inventory</span>
-            <span className="font-semibold text-emerald-600">Live In-Stock</span>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="p-2 rounded-lg bg-background border">
-              <span className="text-[10px] text-muted-foreground uppercase">Wholesale Rice (50kg)</span>
-              <p className="text-base font-bold text-foreground mt-0.5">142 Bags</p>
-              <span className="text-[10px] text-emerald-600 font-medium">Healthy Stock</span>
-            </div>
-            <div className="p-2 rounded-lg bg-background border">
-              <span className="text-[10px] text-muted-foreground uppercase">Cooking Oil 20L</span>
-              <p className="text-base font-bold text-foreground mt-0.5">12 Jerricans</p>
-              <span className="text-[10px] text-amber-500 font-medium">Re-order Soon</span>
-            </div>
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: 'transfers',
-      badge: 'Inter-Branch',
-      title: 'Intra-Branch Stock Transfers',
-      subtitle: 'Transfer items between branches with full completed histories',
-      icon: ArrowLeftRight,
-      description:
-        'Move products seamlessly between branches. Staff confirm items line-by-line upon arrival, while Super Admins and Overall Managers have instant access to completed transfer history archives.',
-      highlights: [
-        { title: 'Completed History Audit', desc: 'Admin and Overall Manager views strictly highlight completed transfers.' },
-        { title: 'Line-by-Line Acceptance', desc: 'Receiving branches accept or reject individual items with notes.' },
-        { title: 'Multi-Branch Filtering', desc: 'Filter transfer archives by date, sending branch, or receiving branch.' },
-      ],
-      preview: (
-        <div className="bg-muted/40 border rounded-xl p-3 space-y-2 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="font-semibold text-foreground">Main Store → Nairobi CBD</span>
-            <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300">
-              Completed
-            </Badge>
-          </div>
-          <div className="p-2 rounded-lg bg-background border space-y-1">
-            <div className="flex justify-between text-muted-foreground">
-              <span>Sugar 50kg × 10</span>
-              <span className="text-emerald-600 font-semibold">Accepted</span>
-            </div>
-            <div className="flex justify-between text-muted-foreground">
-              <span>Cooking Oil 5L × 20</span>
-              <span className="text-emerald-600 font-semibold">Accepted</span>
-            </div>
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: 'daily_reports',
-      badge: 'Reconciliation',
-      title: 'Daily Reports & Live Receipt Simulation',
-      subtitle: 'Automatic Paybill vs Cash calculation & thermal printout',
-      icon: BarChart3,
-      description:
-        'Submit daily cash without manual math errors. The live end-of-day report dynamically subtracts Paybill collections and petty cash expenses from net sales to determine the exact cash to be submitted.',
-      highlights: [
-        { title: 'Net Sales Formula', desc: 'Net Sales (Retail + Wholesale) minus Paybill amount gives Difference 1.' },
-        { title: 'Final Cash Submission', desc: 'Difference 1 minus petty cash expenses gives the exact submission cash.' },
-        { title: 'Live Thermal Simulation', desc: 'Clean receipt simulation at the bottom of the reports page.' },
-      ],
-      preview: (
-        <div className="bg-zinc-950 text-zinc-100 rounded-xl p-3 font-mono text-[11px] space-y-1 shadow-inner border border-zinc-800">
-          <div className="text-center font-bold pb-1 border-b border-dashed border-zinc-700">
-            NJUGUSH ENT. · FINAL REPORT
-          </div>
-          <div className="flex justify-between pt-1">
-            <span>Net Sales:</span>
-            <span>KES 54,000</span>
-          </div>
-          <div className="flex justify-between text-zinc-400">
-            <span>Paid to Paybill:</span>
-            <span>- KES 32,000</span>
-          </div>
-          <div className="flex justify-between text-zinc-400">
-            <span>Day's Expenses:</span>
-            <span>- KES 4,500</span>
-          </div>
-          <div className="flex justify-between pt-1 border-t border-dashed border-zinc-700 font-bold text-emerald-400">
-            <span>Amount Cash:</span>
-            <span>KES 17,500</span>
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: 'security_themes',
-      badge: 'Security & Theme',
-      title: 'Device Verification & Dark Themes',
-      subtitle: 'Hardware fingerprinting, OTP access, & Dark Cyan themes',
-      icon: ShieldCheck,
-      description:
-        'Each branch device is authorized with a unique 6-digit OTP code and hardware fingerprint. Customize your interface with high-contrast themes including Dark Cyan, Obsidian Sleek, and Emerald.',
-      highlights: [
-        { title: '6-Digit OTP Verification', desc: 'Secure authorization code requirement prevents unauthorized logins.' },
-        { title: 'Remote Access Revoke', desc: 'Managers can revoke access for lost or old devices in one click.' },
-        { title: 'Refined Dark Cyan', desc: 'Rich, high-contrast dark palette tailored for night and POS shifts.' },
-      ],
-      preview: (
-        <div className="bg-muted/40 border rounded-xl p-3 space-y-2 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="font-semibold text-foreground">Theme & Device Security</span>
-            <div className="flex items-center gap-1">
-              <span className="w-3.5 h-3.5 rounded-full bg-cyan-700 border border-cyan-500 inline-block" />
-              <span className="w-3.5 h-3.5 rounded-full bg-emerald-600 border border-emerald-400 inline-block" />
-              <span className="w-3.5 h-3.5 rounded-full bg-zinc-900 border border-zinc-600 inline-block" />
-            </div>
-          </div>
-          <div className="p-2 rounded-lg bg-background border flex items-center justify-between">
-            <div>
-              <p className="font-medium text-foreground">Android Device (TECNO)</p>
-              <p className="text-[10px] text-muted-foreground">Authorized via OTP</p>
-            </div>
-            <Badge className="bg-emerald-600 text-white text-[10px]">Approved</Badge>
-          </div>
-        </div>
-      ),
-    },
-  ]
-
-  if (!isOpen) return null
-
-  const active = steps[currentStep]
-  const IconComponent = active.icon
-  const isFirst = currentStep === 0
-  const isLast = currentStep === steps.length - 1
+  const layout = computeTooltipLayout()
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-xl bg-card border border-border shadow-2xl rounded-2xl overflow-hidden flex flex-col max-h-[92vh]">
-        {/* Top Bar with Step Dots and Close */}
-        <div className="flex items-center justify-between px-5 py-3 border-b bg-muted/20">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-muted-foreground">
-              Step {currentStep + 1} of {steps.length}
-            </span>
-            <Badge variant="secondary" className="text-[11px] font-medium bg-primary/10 text-primary border-primary/20">
-              <Sparkles className="w-3 h-3 mr-1 text-primary" /> {active.badge}
-            </Badge>
+    <>
+      {/* Click-blocker overlay so user interacts with tour controls instead of triggering routes behind */}
+      <div
+        className="fixed inset-0 z-[59]"
+        aria-hidden="true"
+        onClick={(e) => e.stopPropagation()}
+      />
+
+      {/* Spotlight cutout: dims everything else while leaving the highlighted icon bright */}
+      {targetRect ? (
+        <div
+          className="fixed z-[60] pointer-events-none rounded-lg transition-all duration-200 ease-out"
+          style={{
+            top: targetRect.top - 4,
+            left: targetRect.left - 4,
+            width: targetRect.width + 8,
+            height: targetRect.height + 8,
+            boxShadow:
+              '0 0 0 9999px rgba(0, 0, 0, 0.72), 0 0 0 2px hsl(var(--primary)), 0 0 20px 3px hsl(var(--primary) / 0.5), inset 0 0 12px hsl(var(--primary) / 0.18)',
+          }}
+        />
+      ) : (
+        <div className="fixed inset-0 z-[60] bg-black/70 pointer-events-none" />
+      )}
+
+      {/* Compact Coach-Mark Tooltip */}
+      <div
+        ref={tooltipRef}
+        role="dialog"
+        aria-label={`${activeStep.title} tour tip`}
+        className="fixed z-[70] w-[290px] sm:w-[310px] bg-card text-card-foreground border border-primary/40 shadow-2xl rounded-xl p-4 transition-all duration-200 ease-out"
+        style={layout.style}
+      >
+        {/* Pointer Arrow */}
+        {layout.placement === 'right' && (
+          <div
+            className="absolute -left-2 w-3.5 h-3.5 rotate-45 bg-card border-l border-b border-primary/40"
+            style={{ top: (layout.arrowOffsetTop ?? 24) - 7 }}
+          />
+        )}
+        {layout.placement === 'bottom' && (
+          <div
+            className="absolute -top-2 w-3.5 h-3.5 rotate-45 bg-card border-l border-t border-primary/40"
+            style={{ left: (layout.arrowOffsetLeft ?? 24) - 7 }}
+          />
+        )}
+        {layout.placement === 'top' && (
+          <div
+            className="absolute -bottom-2 w-3.5 h-3.5 rotate-45 bg-card border-r border-b border-primary/40"
+            style={{ left: (layout.arrowOffsetLeft ?? 24) - 7 }}
+          />
+        )}
+
+        {/* Header */}
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="p-1.5 rounded-md bg-primary/15 text-primary shrink-0">
+              <IconComponent className="w-4 h-4" />
+            </div>
+            <h3 className="font-semibold text-sm text-foreground truncate">{activeStep.title}</h3>
           </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+              {safeStepIndex + 1}/{activeSteps.length}
+            </span>
+            <button
+              onClick={handleDismiss}
+              className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              aria-label="Close tour"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Short Explanation */}
+        <p className="text-xs sm:text-sm text-muted-foreground leading-snug mb-3.5">
+          {activeStep.description}
+        </p>
+
+        {/* Controls */}
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60">
           <button
             onClick={handleDismiss}
-            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            aria-label="Close tour"
+            className="text-xs text-muted-foreground hover:text-foreground font-medium transition-colors"
           >
-            <X className="w-4 h-4" />
+            Skip
           </button>
-        </div>
 
-        {/* Content Body */}
-        <div className="p-6 space-y-5 overflow-y-auto">
-          {/* Header */}
-          <div className="flex items-start gap-4">
-            <div className="p-3 rounded-xl bg-primary/10 text-primary border border-primary/20 shrink-0">
-              <IconComponent className="w-6 h-6" />
-            </div>
-            <div className="space-y-1">
-              <h2 className="text-xl font-bold tracking-tight text-foreground">{active.title}</h2>
-              <p className="text-xs sm:text-sm text-muted-foreground">{active.subtitle}</p>
-            </div>
-          </div>
-
-          {/* Description */}
-          <p className="text-sm text-muted-foreground leading-relaxed">{active.description}</p>
-
-          {/* Interactive Feature Preview Simulation */}
-          <div className="pt-1">{active.preview}</div>
-
-          {/* Key Highlights List */}
-          <div className="space-y-2 pt-2 border-t">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Key Capabilities</p>
-            <div className="space-y-1.5">
-              {active.highlights.map((h, i) => (
-                <div key={i} className="flex items-start gap-2 text-xs">
-                  <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-semibold text-foreground">{h.title}: </span>
-                    <span className="text-muted-foreground">{h.desc}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Actions Bar */}
-        <div className="flex items-center justify-between px-6 py-4 border-t bg-muted/10 gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleDismiss}
-            className="text-xs text-muted-foreground hover:text-foreground"
-          >
-            Skip Tour
-          </Button>
-
-          {/* Step indicator dots */}
           <div className="flex items-center gap-1.5">
-            {steps.map((_, idx) => (
-              <button
-                key={idx}
-                onClick={() => setStep(idx)}
-                className={`transition-all duration-200 rounded-full ${
-                  idx === currentStep
-                    ? 'w-6 h-2 bg-primary'
-                    : 'w-2 h-2 bg-muted-foreground/30 hover:bg-muted-foreground/50'
-                }`}
-                aria-label={`Go to step ${idx + 1}`}
-              />
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2">
             {!isFirst && (
-              <Button variant="outline" size="sm" onClick={prevStep} className="h-8 text-xs">
-                <ChevronLeft className="w-3.5 h-3.5 mr-1" /> Back
+              <Button variant="outline" size="sm" onClick={prevStep} className="h-7 px-2.5 text-xs">
+                <ChevronLeft className="w-3.5 h-3.5 mr-0.5" /> Back
               </Button>
             )}
-
             {isLast ? (
-              <Button size="sm" onClick={handleDismiss} className="h-8 text-xs bg-primary text-primary-foreground font-semibold">
-                Get Started <ArrowRight className="w-3.5 h-3.5 ml-1" />
+              <Button
+                size="sm"
+                onClick={handleDismiss}
+                className="h-7 px-3 text-xs bg-primary text-primary-foreground font-semibold"
+              >
+                <Check className="w-3.5 h-3.5 mr-1" /> Done
               </Button>
             ) : (
-              <Button size="sm" onClick={nextStep} className="h-8 text-xs bg-primary text-primary-foreground font-semibold">
-                Next <ChevronRight className="w-3.5 h-3.5 ml-1" />
+              <Button
+                size="sm"
+                onClick={nextStep}
+                className="h-7 px-3 text-xs bg-primary text-primary-foreground font-semibold"
+              >
+                Next <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
               </Button>
             )}
           </div>
         </div>
       </div>
-    </div>
+    </>
   )
 }

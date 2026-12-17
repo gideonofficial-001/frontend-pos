@@ -450,18 +450,18 @@ const Settings = () => {
       <Card className="shadow-sm">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
-            <Compass className="w-5 h-5 text-primary" /> System Walkthrough & Feature Tour
+            <Compass className="w-5 h-5 text-primary" /> System Tour Guide
           </CardTitle>
           <CardDescription>
-            Need a refresher on POS checkout shortcuts, live badge indicators, transfer audits, or thermal receipt simulations? Replay the onboarding tour at any time.
+            Highlights each menu icon and explains what it does.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 bg-muted/30 rounded-lg border">
             <div>
-              <p className="font-semibold text-sm">Interactive System Tour</p>
+              <p className="font-semibold text-sm">Interactive Icon Tour</p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Launches the 6-step guided walkthrough covering all key system elements.
+                Walk through every key sidebar icon with quick explanations.
               </p>
             </div>
             <Button
@@ -470,7 +470,7 @@ const Settings = () => {
               onClick={() => openTour(0)}
             >
               <Compass className="w-4 h-4" />
-              Replay System Tour
+              Replay Tour
             </Button>
           </div>
         </CardContent>

@@ -53,9 +53,7 @@ const itemStatusConfig = {
 
 export default function TransfersPage() {
   const { user } = useAuthStore();
-  const isAdminOrOverallManager =
-    user?.role === UserRole.SUPER_ADMIN ||
-    user?.role === UserRole.OVERALL_MANAGER;
+  const isOverallManager = user?.role === UserRole.OVERALL_MANAGER;
 
   const [searchParams] = useSearchParams();
   const targetId = searchParams.get('id');
@@ -64,7 +62,7 @@ export default function TransfersPage() {
   const [selectedTransfer, setSelectedTransfer] = useState<Transfer | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'incoming' | 'outgoing' | 'history'>(() => {
-    if (isAdminOrOverallManager) return 'history';
+    if (isOverallManager) return 'history';
     return tabParam === 'outgoing' || tabParam === 'history' ? tabParam : 'incoming';
   });
 
@@ -106,9 +104,9 @@ export default function TransfersPage() {
   };
 
   const isActive   = (t: Transfer) => t.status === 'PENDING' || t.status === 'PARTIAL';
-  // Admin and Overall Manager only view completed transfer histories; pending ones are never displayed
+  // Overall Manager only views completed transfer histories; pending ones are never displayed
   const isHistory  = (t: Transfer) => {
-    if (isAdminOrOverallManager) {
+    if (isOverallManager) {
       return t.status === 'COMPLETED';
     }
     return t.status === 'COMPLETED' || t.status === 'CANCELLED';
@@ -161,24 +159,17 @@ export default function TransfersPage() {
         }
       }
       // Direction filter
-      if (filterDirection === 'incoming') {
-        if (user?.branchId) {
-          if (!isIncoming(t)) return false;
-        } else if (filterBranch !== 'all') {
-          if (t.toBranch.id !== filterBranch) return false;
-        }
-      }
-      if (filterDirection === 'outgoing') {
-        if (user?.branchId) {
-          if (!isOutgoing(t)) return false;
-        } else if (filterBranch !== 'all') {
-          if (t.fromBranch.id !== filterBranch) return false;
-        }
+      if (isOverallManager) {
+        if (filterDirection === 'incoming' && filterBranch !== 'all' && t.toBranch.id !== filterBranch) return false;
+        if (filterDirection === 'outgoing' && filterBranch !== 'all' && t.fromBranch.id !== filterBranch) return false;
+      } else {
+        if (filterDirection === 'incoming' && !isIncoming(t)) return false;
+        if (filterDirection === 'outgoing' && !isOutgoing(t)) return false;
       }
 
       return true;
     });
-  }, [tabTransfers.history, filterDate, filterBranch, filterDirection, user?.branchId]);
+  }, [tabTransfers.history, filterDate, filterBranch, filterDirection, user?.branchId, isOverallManager]);
 
   // ── History Pagination Logic ──────────────────────────────
   const totalHistoryPages = Math.max(1, Math.ceil(filteredHistory.length / ITEMS_PER_PAGE));
@@ -255,33 +246,34 @@ export default function TransfersPage() {
     const StatusIcon = cfg.icon;
 
     const renderDirectionBadge = () => {
-      if (user?.branchId) {
-        const incoming = isIncoming(transfer);
+      if (isOverallManager) {
+        if (filterBranch !== 'all') {
+          const incomingToSelected = transfer.toBranch.id === filterBranch;
+          return (
+            <Badge variant="outline" className={incomingToSelected
+              ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300'
+              : 'bg-gray-50 text-gray-700 border-gray-200 dark:bg-gray-900 dark:text-gray-300'}>
+              {incomingToSelected
+                ? <><ArrowDownLeft className="w-3 h-3 mr-1" />Incoming to Branch</>
+                : <><ArrowUpRight className="w-3 h-3 mr-1" />Outgoing from Branch</>}
+            </Badge>
+          );
+        }
         return (
-          <Badge variant="outline" className={incoming
-            ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300'
-            : 'bg-gray-50 text-gray-700 border-gray-200 dark:bg-gray-900 dark:text-gray-300'}>
-            {incoming
-              ? <><ArrowDownLeft className="w-3 h-3 mr-1" />Incoming</>
-              : <><ArrowUpRight className="w-3 h-3 mr-1" />Outgoing</>}
+          <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300">
+            <ArrowRightLeft className="w-3 h-3 mr-1" />Inter-Branch
           </Badge>
         );
       }
-      if (filterBranch !== 'all') {
-        const incomingToSelected = transfer.toBranch.id === filterBranch;
-        return (
-          <Badge variant="outline" className={incomingToSelected
-            ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300'
-            : 'bg-gray-50 text-gray-700 border-gray-200 dark:bg-gray-900 dark:text-gray-300'}>
-            {incomingToSelected
-              ? <><ArrowDownLeft className="w-3 h-3 mr-1" />Incoming to Branch</>
-              : <><ArrowUpRight className="w-3 h-3 mr-1" />Outgoing from Branch</>}
-          </Badge>
-        );
-      }
+
+      const incoming = isIncoming(transfer);
       return (
-        <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300">
-          <ArrowRightLeft className="w-3 h-3 mr-1" />Inter-Branch
+        <Badge variant="outline" className={incoming
+          ? 'bg-purple-50 text-purple-700 border-purple-200'
+          : 'bg-gray-50 text-gray-700 border-gray-200'}>
+          {incoming
+            ? <><ArrowDownLeft className="w-3 h-3 mr-1" />Incoming</>
+            : <><ArrowUpRight className="w-3 h-3 mr-1" />Outgoing</>}
         </Badge>
       );
     };
@@ -432,7 +424,7 @@ export default function TransfersPage() {
           message={
             isAnyFilterActive
               ? 'No transfers match the selected filters'
-              : isAdminOrOverallManager
+              : isOverallManager
               ? 'No completed transfers found'
               : 'No completed or cancelled transfers yet'
           }
@@ -484,22 +476,22 @@ export default function TransfersPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">
-            {isAdminOrOverallManager ? 'Transfer Histories' : 'Transfers'}
+            {isOverallManager ? 'Transfer Histories' : 'Transfers'}
           </h1>
           <p className="text-muted-foreground mt-1">
-            {isAdminOrOverallManager
+            {isOverallManager
               ? 'Completed inter-branch stock transfers across all branches'
               : 'Manage stock transfers between branches'}
           </p>
         </div>
-        {user?.branchId && (
+        {!isOverallManager && (
           <Button onClick={() => setIsCreateOpen(true)}>
             <ArrowRightLeft className="mr-2 h-4 w-4" />New Transfer
           </Button>
         )}
       </div>
 
-      {!isAdminOrOverallManager ? (
+      {!isOverallManager ? (
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
           <TabsList>
             <TabsTrigger value="incoming" className="flex items-center gap-1">
@@ -544,7 +536,7 @@ export default function TransfersPage() {
           )}
         </Tabs>
       ) : (
-        /* Super Admin & Overall Manager: Completed Transfers Only */
+        /* Overall Manager: Completed Transfers Only */
         <div className="space-y-4">
           <div className="flex items-center gap-2 pb-2 border-b">
             <Badge variant="outline" className="px-3 py-1 text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 flex items-center gap-1.5">
