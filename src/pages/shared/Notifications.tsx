@@ -159,7 +159,7 @@ const Notifications = () => {
     refetchInterval: 20_000,
   })
 
-  const { data: pendingDevices } = useQuery({
+  const { data: pendingDevices, isLoading: loadingDevices } = useQuery({
     queryKey: ['pending-devices'],
     queryFn: async () => {
       const response = await devicesApi.getPending()
@@ -169,30 +169,32 @@ const Notifications = () => {
     refetchInterval: 20_000,
   })
 
-  const { data: pendingReturns } = useQuery({
+  const { data: pendingReturns, isLoading: loadingReturns } = useQuery({
     queryKey: ['pending-returns', user?.branchId],
     queryFn: async () => {
       const params: any = { status: 'PENDING' }
-      if (user?.branchId && user?.role !== UserRole.SUPER_ADMIN) {
+      if (user?.branchId && user?.role !== UserRole.SUPER_ADMIN && user?.role !== UserRole.OVERALL_MANAGER) {
         params.branchId = user.branchId
       }
       const response = await returnsApi.getAll(params)
       return response.data
     },
     enabled: isAdmin || isManager,
+    refetchInterval: 20_000,
   })
 
-  const { data: pendingExpenses } = useQuery({
+  const { data: pendingExpenses, isLoading: loadingExpenses } = useQuery({
     queryKey: ['pending-expenses', user?.branchId],
     queryFn: async () => {
       const params: any = { status: 'PENDING' }
-      if (user?.branchId && user?.role !== UserRole.SUPER_ADMIN) {
+      if (user?.branchId && user?.role !== UserRole.SUPER_ADMIN && user?.role !== UserRole.OVERALL_MANAGER) {
         params.branchId = user.branchId
       }
       const response = await expensesApi.getAll(params)
       return response.data
     },
     enabled: isAdmin || isManager,
+    refetchInterval: 20_000,
   })
 
   // ── Mutations ──────────────────────────────────────────────────────────────
@@ -308,10 +310,19 @@ const Notifications = () => {
     }
   }
 
-  const hasPending =
-    (pendingReturns?.length ?? 0) > 0 ||
-    (pendingDevices?.length ?? 0) > 0 ||
-    (pendingExpenses?.length ?? 0) > 0
+  const isPendingLoading =
+    (isAdmin && loadingDevices) || loadingReturns || loadingExpenses
+
+  const loadedApprovalsCount =
+    (pendingReturns?.length ?? 0) +
+    (isAdmin ? (pendingDevices?.length ?? 0) : 0) +
+    (pendingExpenses?.length ?? 0)
+
+  const approvalsTabCount = isPendingLoading
+    ? pendingApprovals?.total || 0
+    : loadedApprovalsCount
+
+  const hasPending = loadedApprovalsCount > 0
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -327,7 +338,7 @@ const Notifications = () => {
           <TabsList>
             <TabsTrigger value="notifications">All Notifications</TabsTrigger>
             <TabsTrigger value="approvals">
-              Pending Approvals ({pendingApprovals?.total || 0})
+              Pending Approvals ({approvalsTabCount})
             </TabsTrigger>
           </TabsList>
         </Tabs>
@@ -682,12 +693,16 @@ const Notifications = () => {
             </div>
           )}
 
-          {!hasPending && (
+          {isPendingLoading ? (
+            <div className="text-center py-12 text-muted-foreground text-sm">
+              Loading pending approvals...
+            </div>
+          ) : !hasPending ? (
             <div className="text-center py-12 text-muted-foreground">
               <CheckCircle className="w-12 h-12 mx-auto mb-4 opacity-30" />
               <p>All caught up! No pending approvals.</p>
             </div>
-          )}
+          ) : null}
         </div>
       )}
 

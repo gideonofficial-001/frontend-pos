@@ -65,35 +65,59 @@ export function generateSaleCode(): string {
   return code
 }
 
+function hashFingerprint(input: string): string {
+  // Multi-seed FNV-1a digest so all characters contribute equally without truncation collisions
+  const seeds = [0x811c9dc5, 0x01000193, 0x9e3779b9, 0x85ebca6b]
+  return seeds
+    .map((seed, idx) => {
+      let h = seed >>> 0
+      const str = `${idx}:${input}`
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i)
+        h = Math.imul(h, 0x01000193) >>> 0
+      }
+      return h.toString(16).padStart(8, '0')
+    })
+    .join('')
+}
+
 export function generateDeviceFingerprint(): string {
   let deviceUuid = ''
+  const makeUuid = () =>
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : 'pos-dev-' + Math.random().toString(36).substring(2, 12) + '-' + Date.now().toString(36)
+
   try {
     deviceUuid = localStorage.getItem('pos_device_uuid') || ''
     if (!deviceUuid) {
-      deviceUuid =
-        typeof crypto !== 'undefined' && crypto.randomUUID
-          ? crypto.randomUUID()
-          : 'pos-dev-' + Math.random().toString(36).substring(2, 12) + '-' + Date.now().toString(36)
+      deviceUuid = makeUuid()
       localStorage.setItem('pos_device_uuid', deviceUuid)
     }
   } catch {
-    deviceUuid = 'pos-dev-' + Math.random().toString(36).substring(2, 10)
+    try {
+      deviceUuid = sessionStorage.getItem('pos_device_uuid') || ''
+      if (!deviceUuid) {
+        deviceUuid = makeUuid()
+        sessionStorage.setItem('pos_device_uuid', deviceUuid)
+      }
+    } catch {
+      deviceUuid = makeUuid()
+    }
   }
 
   const nav = window.navigator
-  const screen = window.screen
-  const fingerprint = [
+  const scr = window.screen
+  const raw = [
     deviceUuid,
-    nav.userAgent,
-    screen.width,
-    screen.height,
-    nav.language,
+    nav.platform || '',
+    scr.width,
+    scr.height,
+    scr.colorDepth || '',
+    nav.language || '',
+    nav.hardwareConcurrency || '',
     new Date().getTimezoneOffset(),
   ].join('|')
 
-  try {
-    return btoa(unescape(encodeURIComponent(fingerprint))).slice(0, 48)
-  } catch {
-    return btoa(fingerprint.slice(0, 64)).slice(0, 48)
-  }
+  return `fp2_${hashFingerprint(raw)}`
 }

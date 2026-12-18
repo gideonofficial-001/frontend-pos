@@ -1,7 +1,10 @@
 import axios from 'axios'
 import { useAuthStore } from '@/store'
 
-const API_URL = import.meta.env.VITE_API_URL || 'https://backend-pos-bsb5.onrender.com/api'
+export const API_URL =
+  import.meta.env.DEV && import.meta.env.VITE_API_URL
+    ? import.meta.env.VITE_API_URL
+    : '/api'
 
 const api = axios.create({
   baseURL: API_URL,
@@ -18,8 +21,16 @@ api.interceptors.request.use(
 )
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('pos:network-ok'))
+    }
+    return response
+  },
   (error) => {
+    if (!error.response && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('pos:network-error'))
+    }
     const message = error.response?.data?.message || error.message || 'An error occurred'
     
     // 🚀 THE FIX: Prevent the hard redirect if the user is already on the login page!
@@ -55,6 +66,9 @@ export const authApi = {
 
   verifyDeviceCode: (requestId: string, authorizationCode: string) =>
     api.post('/auth/device/verify', { requestId, authorizationCode }),
+
+  checkLockoutStatus: (deviceFingerprint?: string) =>
+    api.post('/auth/lockout-status', { deviceFingerprint }),
 
   getProfile: () => api.get('/auth/me'),
 

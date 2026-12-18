@@ -109,7 +109,7 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024, // 3 MB
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/.*\/api\/.*/i,
+            urlPattern: /\/api\/(?!health).*$/i,
             handler: 'NetworkFirst',
             options: {
               cacheName: 'api-cache',
