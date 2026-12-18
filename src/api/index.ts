@@ -2,13 +2,11 @@ import axios from 'axios'
 import { useAuthStore } from '@/store'
 
 export const API_URL =
-  import.meta.env.DEV && import.meta.env.VITE_API_URL
-    ? import.meta.env.VITE_API_URL
-    : '/api'
+  import.meta.env.VITE_API_URL || 'https://backend-pos-bsb5.onrender.com/api'
 
 const api = axios.create({
   baseURL: API_URL,
-  timeout: 25000,
+  timeout: 30000,
   headers: { 'Content-Type': 'application/json' },
 })
 
@@ -69,7 +67,7 @@ export const authApi = {
     api.post('/auth/device/verify', { requestId, authorizationCode }),
 
   checkLockoutStatus: (deviceFingerprint?: string) =>
-    api.post('/auth/lockout-status', { deviceFingerprint }, { timeout: 5000 }),
+    api.post('/auth/lockout-status', { deviceFingerprint }, { timeout: 8000 }),
 
   getProfile: () => api.get('/auth/me'),
 

@@ -18,17 +18,13 @@ export function NetworkStatus() {
     inFlightRef.current = true
 
     const controller = new AbortController()
-    const timeoutId = window.setTimeout(() => controller.abort(), 4500)
+    const timeoutId = window.setTimeout(() => controller.abort(), 8000)
     const start = performance.now()
 
     try {
       const response = await fetch(`${API_URL}/health/ping?_t=${Date.now()}`, {
         method: 'GET',
         cache: 'no-store',
-        headers: {
-          'Cache-Control': 'no-cache, no-store',
-          Pragma: 'no-cache',
-        },
         signal: controller.signal,
       })
 
@@ -38,7 +34,7 @@ export function NetworkStatus() {
       }
 
       const data = await response.json().catch(() => null)
-      if (!data || data.ok !== true) {
+      if (!data || (data.ok !== true && data.status !== 'ok')) {
         setStatus('offline')
         return
       }
@@ -51,7 +47,7 @@ export function NetworkStatus() {
           conn.effectiveType === 'slow-2g' ||
           conn.saveData)
 
-      if (isWeakMeta || elapsed >= 2000) {
+      if (isWeakMeta || elapsed >= 3000) {
         setStatus('weak')
       } else {
         setStatus('online')
