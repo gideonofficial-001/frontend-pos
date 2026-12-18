@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface SplashScreenProps {
   onComplete: () => void;
@@ -7,22 +7,33 @@ interface SplashScreenProps {
 export function SplashScreen({ onComplete }: SplashScreenProps) {
   const [progress, setProgress] = useState(0);
   const [fadeOut, setFadeOut] = useState(false);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
   useEffect(() => {
-    const interval = setInterval(() => {
+    let fadeTimeout: number | undefined;
+    let doneTimeout: number | undefined;
+    let completed = false;
+
+    const interval = window.setInterval(() => {
       setProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          setTimeout(() => setFadeOut(true), 200);
-          setTimeout(onComplete, 700);
-          return 100;
+        const next = Math.min(100, prev + 2);
+        if (next >= 100 && !completed) {
+          completed = true;
+          window.clearInterval(interval);
+          fadeTimeout = window.setTimeout(() => setFadeOut(true), 150);
+          doneTimeout = window.setTimeout(() => onCompleteRef.current(), 550);
         }
-        return prev + 1.5;
+        return next;
       });
     }, 25);
 
-    return () => clearInterval(interval);
-  }, [onComplete]);
+    return () => {
+      window.clearInterval(interval);
+      if (fadeTimeout !== undefined) window.clearTimeout(fadeTimeout);
+      if (doneTimeout !== undefined) window.clearTimeout(doneTimeout);
+    };
+  }, []);
 
   return (
     <div

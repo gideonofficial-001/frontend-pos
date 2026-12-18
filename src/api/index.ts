@@ -8,6 +8,7 @@ export const API_URL =
 
 const api = axios.create({
   baseURL: API_URL,
+  timeout: 25000,
   headers: { 'Content-Type': 'application/json' },
 })
 
@@ -68,7 +69,7 @@ export const authApi = {
     api.post('/auth/device/verify', { requestId, authorizationCode }),
 
   checkLockoutStatus: (deviceFingerprint?: string) =>
-    api.post('/auth/lockout-status', { deviceFingerprint }),
+    api.post('/auth/lockout-status', { deviceFingerprint }, { timeout: 5000 }),
 
   getProfile: () => api.get('/auth/me'),
 

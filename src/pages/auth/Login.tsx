@@ -180,22 +180,42 @@ const Login = () => {
         return resolve(null)
       }
       setLocationStatus('requesting')
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setLocationStatus('granted')
-          resolve({
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            accuracy: pos.coords.accuracy,
-          })
-        },
-        (err) => {
-          console.warn('Location denied:', err.message)
-          setLocationStatus('denied')
-          resolve(null)
-        },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
-      )
+
+      let settled = false
+      const finish = (value: LocationData | null, status: LocationStatus) => {
+        if (settled) return
+        settled = true
+        window.clearTimeout(hardTimer)
+        setLocationStatus(status)
+        resolve(value)
+      }
+
+      // Hard failsafe so stalled browser/PWA geolocation prompts never freeze sign-in
+      const hardTimer = window.setTimeout(() => {
+        finish(null, 'denied')
+      }, 3500)
+
+      try {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            finish(
+              {
+                latitude: pos.coords.latitude,
+                longitude: pos.coords.longitude,
+                accuracy: pos.coords.accuracy,
+              },
+              'granted',
+            )
+          },
+          (err) => {
+            console.warn('Location denied:', err.message)
+            finish(null, 'denied')
+          },
+          { enableHighAccuracy: false, timeout: 3200, maximumAge: 60000 },
+        )
+      } catch {
+        finish(null, 'unavailable')
+      }
     })
 
   const getDeviceType = (): string => {
@@ -294,8 +314,11 @@ const Login = () => {
         return
       }
 
-      const msg = errorData?.message || err.message || 'Login failed. Please try again.'
-      const display = Array.isArray(msg) ? msg.join(' ') : msg
+      const rawMsg =
+        err.code === 'ECONNABORTED'
+          ? 'Server took too long to respond (it may be waking up). Please try signing in again.'
+          : errorData?.message || err.message || 'Login failed. Please try again.'
+      const display = Array.isArray(rawMsg) ? rawMsg.join(' ') : rawMsg
 
       const isLockedResponse =
         Boolean(errorData?.locked) ||

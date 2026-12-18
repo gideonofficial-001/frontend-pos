@@ -12,7 +12,7 @@ interface ThemeState {
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set) => ({
-      theme: 'light',
+      theme: 'obsidian-sleek',
       setTheme: (theme) => set({ theme: (theme as string) === 'sleek-tech' ? 'obsidian-sleek' : theme }),
       toggleTheme: () =>
         set((state) => {
@@ -25,6 +25,15 @@ export const useThemeStore = create<ThemeState>()(
           return { theme: 'light' };
         }),
     }),
-    { name: 'njugush-theme' }
+    {
+      name: 'njugush-theme',
+      version: 1,
+      migrate: (persistedState: any, version: number) => {
+        if (version === 0 && (!persistedState?.theme || persistedState.theme === 'light')) {
+          return { ...persistedState, theme: 'obsidian-sleek' };
+        }
+        return persistedState;
+      },
+    }
   )
 );

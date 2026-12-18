@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuthStore } from '@/store'
 import { useThemeStore } from '@/store/theme'
@@ -96,19 +96,16 @@ const UnassignedRoute = () => {
 
 function App() {
   const [showSplash, setShowSplash] = useState(true)
-  const [isReady, setIsReady] = useState(false)
   const { theme } = useThemeStore()
 
+  const handleSplashComplete = useCallback(() => {
+    setShowSplash(false)
+  }, [])
+
+  // Failsafe so splash screen can never remain stuck even on throttled tabs
   useEffect(() => {
-    const init = async () => {
-      try {
-        await new Promise((resolve) => setTimeout(resolve, 2000))
-        setIsReady(true)
-      } catch {
-        setIsReady(true)
-      }
-    }
-    init()
+    const failsafe = window.setTimeout(() => setShowSplash(false), 2800)
+    return () => window.clearTimeout(failsafe)
   }, [])
 
   useEffect(() => {
@@ -130,7 +127,7 @@ function App() {
   }, [theme])
 
   if (showSplash) {
-    return <SplashScreen onComplete={() => { if (isReady) setShowSplash(false) }} />
+    return <SplashScreen onComplete={handleSplashComplete} />
   }
 
   return (
